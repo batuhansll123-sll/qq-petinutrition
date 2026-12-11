@@ -1,0 +1,48 @@
+name: PetiNutrition test raporu
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Kaç rastgele sorgu çalışsın? (1–2000)"
+        required: true
+        default: "100"
+      mix:
+        description: "Senaryo karışımı (boş = 35/20/15/15/15). Ör: standart=40,alerji=30,protein=10,uc=10,celiskili=10"
+        required: false
+        default: ""
+      seed:
+        description: "Seed (boş = rastgele; aynı seed aynı senaryoları üretir)"
+        required: false
+        default: ""
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Kurulum
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Testleri çalıştır
+        env:
+          COUNT: ${{ inputs.count }}
+          MIX: ${{ inputs.mix }}
+          SEED: ${{ inputs.seed }}
+        run: |
+          args=(--count "$COUNT" -o "reports/petinutri_test_$(TZ=Europe/Istanbul date +%Y%m%d_%H%M).xlsx")
+          [ -n "$MIX" ] && args+=(--mix "$MIX")
+          [ -n "$SEED" ] && args+=(--seed "$SEED")
+          python -m petinutri_bot "${args[@]}"
+      - name: Excel'i yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: petinutri-test-raporu
+          path: reports/*.xlsx
+          retention-days: 30
